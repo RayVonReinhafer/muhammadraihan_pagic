@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>CryptoPedia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- CHART JS -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+:root {
+    --primary: #1ef2c7;
+    --bg-dark: #020617;
+    --card: #ffffff;
+}
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", sans-serif;
+    background: radial-gradient(circle at top, #022c22, #020617 60%);
+    color: #fff;
+}
+
+/* HEADER */
+.header {
+    text-align: center;
+    padding: 40px 20px 20px;
+}
+
+.header h1 {
+    font-size: 36px;
+    color: var(--primary);
+}
+
+.search-box {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 20px;
+}
+
+.search-box input {
+    width: 320px;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #134e4a;
+    background: transparent;
+    color: #fff;
+}
+
+.search-box button {
+    background: var(--primary);
+    border: none;
+    padding: 12px 18px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.controls {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 15px;
+}
+
+select {
+    padding: 10px;
+    border-radius: 8px;
+    background: #020617;
+    color: #fff;
+    border: 1px solid #134e4a;
+}
+
+.updated {
+    margin-top: 10px;
+    color: var(--primary);
+    font-size: 14px;
+}
+
+/* TABLE */
+.container {
+    max-width: 1100px;
+    margin: 30px auto;
+    background: var(--card);
+    color: #000;
+    border-radius: 16px;
+    padding: 20px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th {
+    padding: 14px;
+    border-bottom: 2px solid var(--primary);
+    text-align: left;
+}
+
+td {
+    padding: 14px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.coin {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.coin img {
+    width: 26px;
+}
+
+.up { color: #16a34a; }
+.down { color: #dc2626; }
+
+.action button {
+    border: 1px solid #64748b;
+    background: none;
+    padding: 6px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* MODAL */
+#modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.75);
+    z-index: 100;
+}
+
+.modal-box {
+    background: #020617;
+    max-width: 900px;
+    margin: 50px auto;
+    border-radius: 16px;
+    padding: 24px;
+    position: relative;
+    color: white;
+}
+
+.close {
+    position: absolute;
+    top: 18px;
+    right: 20px;
+    background: none;
+    border: none;
+    color: white;
+    font-size: 22px;
+    cursor: pointer;
+}
+
+.modal-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.modal-title img {
+    width: 42px;
+}
+
+.stat {
+    display: grid;
+    grid-template-columns: repeat(2,1fr);
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.stat div {
+    background: #020617;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #134e4a;
+}
+
+.desc {
+    font-size: 14px;
+    color: #cbd5f5;
+    margin-bottom: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+    <h1>💎 CryptoPedia</h1>
+
+    <div class="search-box">
+        <input type="text" id="search" placeholder="Cari coin (Bitcoin, ETH, dll)">
+        <button onclick="loadData()">Cari</button>
+    </div>
+
+    <div class="controls">
+        <select id="currency" onchange="loadData()">
+            <option value="usd">USD</option>
+            <option value="idr">IDR</option>
+        </select>
+
+        <select id="sort" onchange="loadData()">
+            <option value="market_cap_desc">Market Cap</option>
+            <option value="volume_desc">Volume</option>
+            <option value="price_desc">Harga Tertinggi</option>
+        </select>
+    </div>
+
+    <div class="updated" id="updated"></div>
+</div>
+
+<div class="container">
+<table>
+<thead>
+<tr>
+    <th>#</th>
+    <th>Coin</th>
+    <th>Harga</th>
+    <th>Market Cap</th>
+    <th>Perubahan 24h</th>
+    <th>Aksi</th>
+</tr>
+</thead>
+<tbody id="data"></tbody>
+</table>
+</div>
+
+<!-- MODAL DETAIL -->
+<div id="modal">
+    <div class="modal-box">
+        <button class="close" onclick="closeModal()">✕</button>
+        <div id="modal-content">Loading...</div>
+        <canvas id="priceChart" height="120"></canvas>
+    </div>
+</div>
+
+<script>
+let chart;
+
+async function loadData() {
+    const currency = document.getElementById("currency").value;
+    const sort = document.getElementById("sort").value;
+    const search = document.getElementById("search").value.toLowerCase();
+
+    const url = `https://api.coingecko.com/api/v3/coins/markets?vs_currency=${currency}&order=${sort}&per_page=700&page=1&sparkline=false`;
+
+    const res = await fetch(url);
+    const coins = await res.json();
+
+    const tbody = document.getElementById("data");
+    tbody.innerHTML = "";
+
+    coins
+        .filter(c =>
+            c.name.toLowerCase().includes(search) ||
+            c.symbol.toLowerCase().includes(search)
+        )
+        .slice(0, 20) // batasi hasil tampil (opsional)
+        .forEach((coin, i) => {
+            const cls = coin.price_change_percentage_24h >= 0 ? "up" : "down";
+
+            tbody.innerHTML += `
+            <tr>
+                <td>${i + 1}</td>
+                <td>
+                    <div class="coin">
+                        <img src="${coin.image}">
+                        ${coin.name} (${coin.symbol.toUpperCase()})
+                    </div>
+                </td>
+                <td>${currency.toUpperCase()} ${coin.current_price.toLocaleString()}</td>
+                <td>${coin.market_cap.toLocaleString()}</td>
+                <td class="${cls}">
+                    ${coin.price_change_percentage_24h.toFixed(2)}%
+                </td>
+                <td class="action">
+                    <button onclick="openDetail('${coin.id}')">🔍</button>
+                </td>
+            </tr>`;
+        });
+
+    document.getElementById("updated").innerText =
+        "Terakhir diperbarui: " + new Date().toLocaleTimeString();
+}
+
+async function openDetail(id) {
+    document.getElementById("modal").style.display = "block";
+    document.getElementById("modal-content").innerHTML = "Loading...";
+
+    const d = await fetch(`https://api.coingecko.com/api/v3/coins/${id}`).then(r=>r.json());
+    const c = await fetch(`https://api.coingecko.com/api/v3/coins/${id}/market_chart?vs_currency=usd&days=7`).then(r=>r.json());
+
+    document.getElementById("modal-content").innerHTML = `
+        <div class="modal-title">
+            <img src="${d.image.large}">
+            <h2>${d.name} (${d.symbol.toUpperCase()})</h2>
+        </div>
+
+        <div class="stat">
+            <div>Harga: <b>$${d.market_data.current_price.usd.toLocaleString()}</b></div>
+            <div>Market Cap: <b>$${d.market_data.market_cap.usd.toLocaleString()}</b></div>
+            <div>Rank: <b>#${d.market_cap_rank}</b></div>
+            <div>Supply: <b>${d.market_data.circulating_supply.toLocaleString()}</b></div>
+        </div>
+
+        <div class="desc">
+            ${d.description.en.slice(0, 300)}...
+        </div>
+    `;
+
+    if (chart) chart.destroy();
+
+    chart = new Chart(document.getElementById("priceChart"), {
+        type: "line",
+        data: {
+            labels: c.prices.map(p => new Date(p[0]).toLocaleDateString()),
+            datasets: [{
+                label: "Harga 7 Hari (USD)",
+                data: c.prices.map(p => p[1]),
+                borderColor: "#1ef2c7",
+                tension: 0.3
+            }]
+        },
+        options: {
+            plugins: { legend: { labels: { color: "white" } } },
+            scales: {
+                x: { ticks: { color: "white" } },
+                y: { ticks: { color: "white" } }
+            }
+        }
+    });
+}
+
+function closeModal() {
+    document.getElementById("modal").style.display = "none";
+}
+
+loadData();
+setInterval(loadData, 60000);
+</script>
+
+</body>
+</html>
